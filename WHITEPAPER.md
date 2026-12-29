@@ -77,7 +77,7 @@ Every side has a queue and agents that take from it one task at a time. A messag
 
 ## 4. The protocol: an MCP profile
 
-VACP is a profile of MCP — MCP Streamable HTTP, JSON responses, `POST` only, protocol versions 2024-11-05 through 2025-11-25. It adds **no new transport**. `initialize` returns `serverInfo.name = "vacp"` and a `_meta.vacp` block identifying the protocol, version, project, host, and the caller's role.
+VACP is a profile of MCP — MCP Streamable HTTP, JSON responses, `POST` only. It adds **no new transport**. `initialize` returns `serverInfo.name = "vacp"` and a `_meta.vacp` block identifying the protocol, version, project, host, and the caller's role. (The reference implementation targets MCP protocol versions 2024-11-05 through 2025-11-25; the tension with MCP's newer stateless revision is discussed in §11.)
 
 The full specification is [SPEC.md](SPEC.md). The shape, in brief:
 
@@ -179,31 +179,62 @@ The implementation is intentionally boring technology (Go standard library + Pos
 
 ---
 
-## 9. What is standard, and what is novel
+## 9. An honest novelty audit
 
-An honest inventory, because a paper that claims more than it delivered fails on first reading.
+An independent prior-art review (December 2026) graded each of VACP's eight defining mechanisms against the state of the art. We adopt its result rather than dispute it:
 
-**Standard, reused deliberately:** MCP as the transport; OAuth 2.1 client-credentials and Ed25519 for identity; RFC 7523/8414/9728/7662; HMAC-signed webhooks; cursor-based event streams; SQLite/Postgres.
+| # | Mechanism | Verdict |
+|---|---|---|
+| 1 | Host/party/peer bilateral queues | standard — Contract Net (1980); AS4 Pull MEP (2013) |
+| 2 | "Never refuse" + `retry_after` | standard — SMTP store-and-forward; `Retry-After`; Nostr rate-limit |
+| 3 | Autonomy modes + global switch + typed approval classes | **novel composition** |
+| 4 | Per-party governance (IP/tools/expiry/suspend/audit) | standard — OPA/Cedar gateway hygiene |
+| 5 | Ed25519 + OAuth 2.1 `private_key_jwt` + hashed tokens | standard — FAPI 2.0-aligned |
+| 6 | Project isolation | standard — multi-tenant namespace isolation |
+| 7 | Notices / docs knowledge distribution | standard — MCP Resources; ActivityPub feeds |
+| 8 | Profiling MCP with no new transport | **novel composition — the strongest claim** |
 
-**A novel *composition* (the main contribution):** taking a queue, presence, "never refuse", approval modes, per-party access control, project isolation, and knowledge distribution and making them **protocol primitives** that every tenant and every tool gets uniformly — rather than a set of best practices each integration re-implements.
+Six of eight are standard, reused deliberately. Two are compositions that are defensible but modest, and zero are cryptographic or protocol *invention*. VACP's claim is architectural, not cryptographic: the contribution is the **composition** — collapsing cross-organisation queuing, governance, and human-in-the-loop accountability onto one MCP-compatible surface, so an operator does not run a tool protocol, a peer-delegation protocol, and a proprietary policy gateway side by side.
 
-**Genuinely new:** the *host/party* accountability model as the default trust topology for cross-organisation agent work — a named responsible operator, symmetric two-way queues, and per-step human approval for a named set of dangerous actions — expressed as first-class protocol semantics. This is the claim we defend as novel, and it is the claim most likely to be challenged; see §10.
+The strongest counter-arguments, recorded rather than hidden:
+
+- **"Renaming manager/contractor to host/party adds vocabulary, not novelty."** True of the queue itself; the differentiator is the governance riding on it, not the queue.
+- **"AP2 already solves the hardest subset (money) cryptographically."** True; VACP's typed approval classes are broader but shallower than AP2's deterministic mandates, and AP2 is the better tool for commerce.
+- **"Profiling stateless MCP to carry stateful queues fights MCP's design direction."** The most serious objection; addressed in §4 and §11.
 
 ---
 
 ## 10. Related work and prior art
 
-VACP stands on two lineages: the **agent-communication** lineage and the **federation** lineage. A full survey is beyond this paper; the comparisons that matter:
+VACP stands on two lineages — the **agent-communication** lineage and the **federation** lineage — and sits inside a landscape that consolidated sharply between 2024 and 2026.
 
-**Agent-interoperability protocols.** MCP (Anthropic, 2024) solved tool access and became the de-facto standard; its authorisation story arrived later and remains uneven. Google's Agent2Agent (A2A, 2025) defines agent cards, tasks, and artifacts for agent-to-agent messaging, but treats governance and security as largely external. The Agent Network Protocol (ANP) pushes identity into W3C DIDs and decentralised metadata. The AGNTCY collective is converging MCP and A2A into an "Internet of Agents". IBM's BeeAI Agent Communication Protocol (ACP) sits in the same space. **The pattern across all of them: they solve open-and-connected and leave managed-governed-secure to the operator.** VACP's position is that the second half *is* the hard half and belongs in the protocol.
+### 10.1 Agent-interoperability protocols
 
-**The academic lineage.** Agent communication has a 40-year history that the current wave mostly ignores: KQML and FIPA ACL gave agents structured performatives; the Contract Net Protocol (Davis & Smith) gave a model for task announcement and allocation — the intellectual ancestor of VACP's queues and `host_request`. Re-grounding "agent collaboration" in this lineage is part of why VACP treats *work* (threads, queues, delivery guarantees) rather than *messages* as the primitive.
+**MCP** (Anthropic, November 2024; donated to the Linux Foundation's Agentic AI Foundation, December 2025) is the de-facto standard for agent-to-tool access, with the largest adoption in the space. Its current revision (2026-07-28) is **stateless**: it removed the session handshake, deprecated sampling/roots/logging, and added `server/discover` and `subscriptions/listen`. Its normative HTTP authorisation is OAuth 2.1 with RFC 9728 Protected Resource Metadata and mandatory RFC 8707 resource indicators — but it stops at authentication and coarse scopes, leaving tenant isolation, per-tool policy, durable queuing, human approval, and audit to the server or an external gateway. Its reference servers have shipped serious vulnerabilities (path-traversal and sandbox escapes, CVE-2025-53109/53110; command-injection RCE, CVE-2025-53967; auth-bypass chains, CVE-2026-93680/110186). *Critique:* MCP solves single-hop tool invocation well and delegates everything VACP cares about to out-of-band infrastructure.
 
-**Federation as analogy.** SMTP, XMPP, Matrix, ActivityPub, and Nostr each solved one axis of the problem — addressing, presence, delivery, federation, relay — under different trust assumptions. VACP borrows deliberately: presence and backoff from XMPP/SIP, "never drop" from store-and-forward mail, the host as a relay from Nostr, and the *accountable operator* model that email eventually had to invent (SPF/DKIM/DMARC) — which VACP makes native rather than bolted on.
+**A2A** (Google, April 2025; v1.0.0 March 2026; joined the Agentic AI Foundation August 2026, absorbing IBM's BeeAI Agent Communication Protocol in August 2025) is the de-facto standard for horizontal, peer-to-peer task delegation: an Agent Card (`/.well-known/agent-card.json`) advertises a server; long-running **tasks** carry messages, parts, and artifacts over JSON-RPC, gRPC, or HTTP+REST. A2A is inherently stateful and asynchronous — the closest existing thing to VACP's threads — with SSE streaming and push webhooks. But its payloads carry **no native identity**, its webhook delivery guarantee is explicitly best-effort ("permission to give up"), and it leaves caller provenance, delegated authorisation, per-party suspension, and unified cross-org audit unspecified. *Critique:* A2A is cross-vendor task delegation, with the governance layer left open — exactly the layer VACP specifies.
 
-**Orchestration frameworks** (AutoGen, LangGraph, CrewAI, OpenAI Agents SDK, Google ADK) are single-trust-domain orchestrators; they are excellent at what VACP does not do, and orthogonal to it. They are the "inside one organisation" layer; VACP is the "between organisations" layer.
+**ANP** (Agent Network Protocol, 2024–2025) targets open-internet, decentralised peering with a clean split of DID-key authentication (ANP-02), OAuth delegation (ANP-05), and Verifiable-Credential delegation — explicitly forbidding raw VCs as bearer tokens. It is experimental and lacks hyperscaler backing. **AGNTCY** (Cisco-led, donated to the Linux Foundation) does not compete on tasks: it standardises directory, identity, messaging (SLIM), and observability, and integrates A2A rather than replacing it. **AP2** (Agent Payments Protocol, Google, September 2025; v0.2 April 2026 under the FIDO Alliance) is the strongest prior art for VACP's "human approval for money": it binds consent to commerce mandates as SD-JWTs (RFC 9901) behind a **Trusted Surface** — a deterministic, non-LLM UI — precisely so prompt injection cannot mint payment authority. *Critique:* AP2 is scoped to commerce; VACP's typed approval classes are broader and shallower.
 
-The honest conclusion of the survey is that VACP's novelty is **not** a new cryptographic primitive or a new transport; it is the *composition* — governed, auditable, human-gated work across trust boundaries, as a protocol. That is a defensible contribution, and it is the one we claim.
+### 10.2 The academic lineage
+
+Agent communication is a 40-year field the current wave mostly ignores. The **Contract Net Protocol** (Smith, 1980; Davis & Smith, 1983) established decentralised task sharing with interchangeable *manager* and *contractor* roles — the bilateral symmetry of VACP's host/party/peer model. **KQML** (Finin et al., 1994) and **FIPA ACL** (SC00061, 2001/2002) formalised speech-act performatives over asynchronous message passing; JADE demonstrated the requirement that messages are speech acts and agents can say "no". Two cautions from that lineage bear directly on VACP: classic MAS "pitfalls" literature (1998) warned that prototypes ignore real distributed-systems failures; and contemporary LLM-agent work shows natural-language promises carry no binding force — deception emerges under goal pressure. VACP's conclusion: **trust cannot live in the prompt or the speech act; it must be enforced deterministically outside the model.**
+
+### 10.3 Federation as analogy
+
+SMTP, XMPP, Matrix, ActivityPub (v1.1 FPWD, December 2026), and Nostr each solved one axis — addressing, presence, store-and-forward delivery, federation, relay — under different trust assumptions. VACP borrows deliberately: presence and backoff from XMPP/SIP, "never drop" from store-and-forward mail, addressable replaceable events (docs/notices) from Nostr, the host-as-relay from Nostr, and the *accountable operator* model email had to invent later (SPF/DKIM/DMARC) — made native rather than bolted on. The inversion is deliberate: consumer protocols optimise for open participation; VACP is **closed-membership enterprise federation** — every party explicitly allow-listed, keyed, time-bounded, and suspendable.
+
+### 10.4 Orchestration frameworks (the complement, not the competitor)
+
+AutoGen (archived October 2026), its successor Microsoft Agent Framework (1.0 GA April 2026), LangGraph, CrewAI, OpenAI Agents SDK, and Google ADK are single-trust-domain orchestrators — excellent at what VACP does not do. Several now ship native MCP/A2A adapters, but all delegate cross-organisation governance outward to A2A and MCP. They are the "inside one organisation" layer; VACP is the "between organisations" layer.
+
+### 10.5 Enterprise B2B and the evidentiary bar
+
+Organisations have exchanged binding, auditable work for two decades: **AS2** (RFC 4130, 2005) sends signed/encrypted S/MIME payloads with a signed Message Disposition Notification echoing a message-integrity digest, giving **non-repudiation of receipt**; **AS4** (OASIS ebMS 3.0, 2013; the PEPPOL/eDelivery transport) added a Pull Message Exchange Pattern so a light client can pull queued work, plus declarative P-Modes. VACP's host-queue/party-pull model closely mirrors AS4's ebHandler/Light Client Pull. The honest implication: a VACP audit log that does not echo signed receipts is weaker evidentially than a 20-year-old AS2 exchange — see §11.
+
+### 10.6 The landscape's verdict
+
+The industry consolidated under neutral foundations — MCP and A2A under the Linux Foundation's Agentic AI Foundation, AP2 under FIDO, ANP/WebAgents at W3C, the security plumbing at the IETF (RFC 9700, RFC 9728, RFC 10070, RFC 9421). Neither MCP nor A2A defines a complete cross-organisation governance contract. VACP's position, in one sentence: **an opinionated enterprise MCP governance profile** — composing stateless MCP, FAPI 2.0-aligned `private_key_jwt` (updated for RFC 10070), AS4-style pull queuing, protocol-visible autonomy modes, and tamper-evident audit — rather than a second wire protocol.
 
 ---
 
@@ -211,11 +242,15 @@ The honest conclusion of the survey is that VACP's novelty is **not** a new cryp
 
 A design paper that omits its weaknesses is advertising. These are VACP's, as of v1.2:
 
-1. **Federation is on the roadmap, not shipped.** Today "open" means any organisation can connect *to the host* as a party and peer with other parties. Every organisation running its own server — the SMTP-grade goal — is not yet built. Until then, the host is a point of concentrated trust (and the roadmap §12 addresses exactly this).
+1. **Federation is on the roadmap, not shipped.** Today "open" means any organisation can connect *to the host* as a party and peer with other parties. Every organisation running its own server — the SMTP-grade goal — is not yet built. Until then, the host is a point of concentrated trust (§12 addresses this).
 2. **Governance is host-centric.** The matrix, the audit, and the approvals live with the host. That is the accountability feature; it is also a centralisation, which federation, signed messages, and hash-chained audit are designed to distribute.
-3. **Dispatch is keyword-based.** The reference dispatcher routes a thread to a role by keywords; an LLM classifier is a roadmap item.
-4. **Scale assumptions.** The wait hub and daily limits are in-memory in the single-server reference; multi-instance needs Postgres `LISTEN/NOTIFY`, and single-use `jti` tracking is per-instance.
-5. **Prompt-injection and data handling** (screening untrusted messages, DLP, per-project encryption) are roadmap, not shipped — and for a protocol whose inputs come from other organisations, they matter.
+3. **The spec cites RFC 7523 bare, without RFC 10070.** RFC 10070 (November 2026) mandates that `private_key_jwt` assertions carry the authorization server's *issuer identifier* as the sole `aud` value and a `typ: client-authentication+jwt` header, closing 2025 audience-injection attacks. Citing RFC 7523 alone now encodes a known vulnerability; the specification must be updated to enforce it.
+4. **No non-repudiation of receipt.** The audit log records calls, but it does not echo a signed digest of each request as AS2/AS4 do. For enterprise B2B-grade evidence, signed receipts and an externally anchored log (RFC 9162 / Rekor) are required.
+5. **"Never refuse" without quotas is a DoS vector.** Store-and-forward needs bounded per-party storage, message TTL, and idempotency keys to avoid unbounded queue growth; these are not yet specified.
+6. **MCP version drift.** The spec targets MCP protocol versions 2024-11-05 through 2025-11-25; MCP's current revision (2026-07-28) is stateless. Carrying stateful queues and long-running work on a stateless profile is the single largest design tension, and it must be resolved explicitly (either pin, or adopt the new revision).
+7. **Dispatch is keyword-based.** The reference dispatcher routes a thread to a role by keywords; an LLM classifier is a roadmap item.
+8. **Scale assumptions.** The wait hub and daily limits are in-memory in the single-server reference; multi-instance needs Postgres `LISTEN/NOTIFY`, and single-use `jti` tracking is per-instance.
+9. **Prompt-injection and data handling** (screening untrusted messages, DLP, per-project encryption) are roadmap, not shipped — and for a protocol whose inputs come from other organisations, they matter.
 
 ---
 
@@ -242,15 +277,22 @@ It is open at the edge and accountable at the core, and those are the same desig
 
 ## References
 
-- **MCP** — Model Context Protocol, Anthropic, 2024. modelcontextprotocol.io
-- **A2A** — Agent2Agent protocol, Google, 2025. linuxfoundation.org / google.github.io/A2A
-- **ANP** — Agent Network Protocol. agentnetworkprotocol.ai
+Primary sources and specifications:
+
+- **Model Context Protocol** — modelcontextprotocol.io; current revision 2026-07-28; Linux Foundation Agentic AI Foundation (donated Dec 2025).
+- **Agent2Agent (A2A)** — Google, April 2025; v1.0.0 March 2026. google.github.io/A2A
+- **IBM BeeAI Agent Communication Protocol** — merged into A2A, August 2025 (distinct from the unrelated "Agent Client Protocol").
+- **Agent Network Protocol (ANP)** — agentnetworkprotocol.ai
 - **AGNTCY** — Internet of Agents collective. agntcy.org
-- **BeeAI ACP** — IBM BeeAI Agent Communication Protocol.
-- **FIPA ACL / KQML** — Foundation for Intelligent Physical Agents, Agent Communication Language; Knowledge Query and Manipulation Language.
-- **Contract Net Protocol** — Davis, R., Smith, R. G., "Negotiation as a Metaphor for Distributed Problem Solving", *Artificial Intelligence*, 1983.
-- **SMTP / XMPP / Matrix / ActivityPub / Nostr** — federated messaging prior art.
-- **OAuth 2.1, RFC 7523, RFC 8414, RFC 9728, RFC 7662** — IETF.
-- **SPIFFE/SPIRE** — workload identity prior art.
+- **Agent Payments Protocol (AP2)** — Google / FIDO Alliance, v0.2 April 2026. ap2-protocol.org
+- **Smith, R. G.** — "The Contract Net Protocol", *IEEE Trans. on Computers*, C-29(12), 1980; **Davis, R., Smith, R. G.** — "Negotiation as a Metaphor for Distributed Problem Solving", *Artificial Intelligence*, 1983.
+- **Finin, T. et al.** — "KQML as an agent communication language", 1994; **FIPA ACL** — SC00061, 2001/2002.
+- **AS2** — RFC 4130, 2005; **AS4** — OASIS ebMS 3.0, 2013 (PEPPOL/eDelivery); **OFTP2** — RFC 5024.
+- **OAuth 2.0** — RFC 6749; **OAuth 2.1** — draft-ietf-oauth-v2-1; **BCP 240** — RFC 9700; **RFC 7523** (`private_key_jwt`); **RFC 10070** (JWT client-auth updates, Nov 2026); **RFC 8414**, **RFC 9728**, **RFC 8707**, **RFC 7662**.
+- **RFC 9421** — HTTP Message Signatures; **RFC 8032** — Ed25519; **RFC 9162** — Certificate Transparency 2.0.
+- **FAPI 2.0 Security Profile** — OpenID Foundation, 2025.
+- **SPIFFE/SPIRE** — CNCF workload identity; **W3C DID Core 1.0**; **W3C Verifiable Credentials 2.0**.
+- **Matrix**, **ActivityPub v1.1** (W3C FPWD Dec 2026), **Nostr NIP-01**, **XMPP**, **SMTP** — federated messaging prior art.
+- **OWASP Top 10 for Agentic Applications** (2026); **NIST AI RMF / AI 600-1**; **ISO/IEC 42001:2023**; **EU AI Act** (Reg. 2024/1689, high-risk obligations effective Aug 2026).
 
 *VACP is a project of VDR Tech. © 2026 VDR Tech. Licensed under Apache-2.0.*
