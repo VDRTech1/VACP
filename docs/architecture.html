@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VACP — Architecture</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#141a21; --panel2:#1b222b; --line:#263140;
+    --ink:#e8edf2; --dim:#93a1b0; --faint:#5c6a78;
+    --host:#4da3ff; --party:#7ee787; --gov:#ffcc66; --sec:#ff8f7a; --know:#c792ea; --view:#5ad1e0;
+    --mono:"SFMono-Regular",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:40px 28px 80px}
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
+  .sub{color:var(--dim);font-size:14px;margin:0 0 22px}
+  .thesis{border:1px solid var(--line);border-left:3px solid var(--gov);
+    background:var(--panel);border-radius:8px;padding:13px 17px;margin:0 0 30px;font-size:14.5px}
+  .thesis b{color:var(--gov)}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 24px}
+  .lg{font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid var(--line);display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%}
+  .lg.host .dot{background:var(--host)} .lg.party .dot{background:var(--party)}
+  .lg.gov .dot{background:var(--gov)} .lg.sec .dot{background:var(--sec)}
+  .lg.know .dot{background:var(--know)} .lg.view .dot{background:var(--view)}
+
+  .grid{display:grid;grid-template-columns:1fr 340px 1fr;gap:18px;align-items:start}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column;gap:14px}
+  .coltitle{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:600;margin:0}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+  .card h3{margin:0 0 8px;font-size:14px;font-weight:700}
+  .card p{margin:0;font-size:13px;color:var(--dim)}
+  .row{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0;color:var(--ink)}
+  .badge{font-size:10.5px;font-family:var(--mono);padding:1px 7px;border-radius:5px;border:1px solid var(--line);white-space:nowrap}
+  .b-host{color:var(--host)} .b-party{color:var(--party)} .b-gov{color:var(--gov)}
+  .b-sec{color:var(--sec)} .b-know{color:var(--know)} .b-view{color:var(--view)}
+
+  .hub{background:linear-gradient(180deg,#16202b,#121820);border:1px solid #2f3c4c;border-radius:12px;padding:18px 16px}
+  .hub h2{margin:0 0 4px;font-size:17px;text-align:center}
+  .hub .hsub{margin:0 0 16px;text-align:center;color:var(--dim);font-size:12.5px;font-family:var(--mono)}
+  .mod{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:8px}
+  .mod .t{font-size:12px;font-weight:700;margin-bottom:3px}
+  .mod .d{font-size:11.5px;color:var(--dim)}
+
+  .arrow{text-align:center;color:var(--faint);font-size:13px;padding:1px 0}
+  .flowlabel{font-size:11px;font-family:var(--mono);color:var(--dim)}
+
+  .note{margin-top:26px;font-size:13px;color:var(--dim);border-top:1px dashed var(--line);padding-top:14px}
+  code{font-family:var(--mono);font-size:12px;background:var(--panel2);padding:1px 5px;border-radius:4px;color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>VACP — Architecture</h1>
+  <p class="sub">The host runs one server; parties connect as MCP clients. Work flows as threads through queues; a human approves the steps that matter.</p>
+
+  <div class="thesis">
+    <b>One property, not a compromise:</b> open at the edge (any MCP client joins), accountable at the core
+    (identity, scope, audit, approval — all protocol semantics). Work is never dropped; it waits in a queue.
+  </div>
+
+  <div class="legend">
+    <span class="lg host"><span class="dot"></span>Host</span>
+    <span class="lg party"><span class="dot"></span>Party</span>
+    <span class="lg gov"><span class="dot"></span>Governance</span>
+    <span class="lg sec"><span class="dot"></span>Security</span>
+    <span class="lg know"><span class="dot"></span>Knowledge</span>
+    <span class="lg view"><span class="dot"></span>World view</span>
+  </div>
+
+  <div class="grid">
+
+    <!-- parties -->
+    <div class="col">
+      <p class="coltitle">Parties — tenant organisations</p>
+      <div class="card">
+        <h3>Organisation · <span class="badge b-party">party</span></h3>
+        <p>Any MCP client with an access token. Advertises its departments, agents, and the projects it opens to the host.</p>
+        <div class="row"><span class="badge b-party">queue</span> the host's requests, one task at a time</div>
+        <div class="row"><span class="badge b-party">agents</span> named, role'd, autonomous or semi</div>
+        <div class="row"><span class="badge b-sec">signed key</span> Ed25519 — private key never leaves the org</div>
+        <div class="row"><span class="badge b-know">read</span> notices &amp; docs, not files by hand</div>
+      </div>
+      <div class="card">
+        <h3>Peer · <span class="badge b-party">peer</span> (1.2)</h3>
+        <p>Party-to-party work through the host. No direct connection; only the two parties read the messages.</p>
+      </div>
+      <div class="arrow">↓ <span class="flowlabel">open_thread / post_message</span></div>
+      <div class="arrow">↑ <span class="flowlabel">vacp_status · reply · notice · doc</span></div>
+    </div>
+
+    <!-- hub -->
+    <div class="col">
+      <div class="hub">
+        <h2>vacpd <span class="badge b-host">host server</span></h2>
+        <p class="hsub">MCP endpoint · /p/&lt;project-id&gt;/mcp</p>
+
+        <div class="mod"><div class="t"><span class="badge b-host">queue &amp; dispatch</span></div>
+          <div class="d">Oldest thread first, one task per agent; keyword dispatcher assigns a role.</div></div>
+        <div class="mod"><div class="t"><span class="badge b-host">never refuse</span></div>
+          <div class="d">Busy/offline → message waits; sender gets <code>retry_after_seconds</code>.</div></div>
+        <div class="mod"><div class="t"><span class="badge b-sec">auth &amp; audit</span></div>
+          <div class="d">OAuth 2.1 client-credentials → 15-min tokens; per-party IP/tools/expiry/suspend; audit log.</div></div>
+        <div class="mod"><div class="t"><span class="badge b-know">knowledge</span></div>
+          <div class="d">Notices (changes) and docs (reference), published per project or per party.</div></div>
+        <div class="mod"><div class="t"><span class="badge b-gov">governance</span></div>
+          <div class="d">System mode A/S; per-step approval for deploy, delete, DNS/firewall, money.</div></div>
+        <div class="mod"><div class="t"><span class="badge b-view">world view</span></div>
+          <div class="d">Live org chart — organisations, departments, agents, message pulses.</div></div>
+      </div>
+    </div>
+
+    <!-- host side -->
+    <div class="col">
+      <p class="coltitle">Host — the responsible operator</p>
+      <div class="card">
+        <h3>Departments &amp; agents <span class="badge b-host">host</span></h3>
+        <div class="row"><span class="badge b-host">queue</span> <code>host_next</code> claims the oldest thread</div>
+        <div class="row"><span class="badge b-host">reply</span> <code>host_reply</code>, with <code>continue</code> to keep working</div>
+        <div class="row"><span class="badge b-host">request</span> <code>host_request</code> — the host asks a party for work</div>
+      </div>
+      <div class="card">
+        <h3>Human approval <span class="badge b-gov">governance</span></h3>
+        <p>Semi-autonomous agents write a <b>draft</b>; a person approves or edits before it is sent. Important steps wait for an explicit decision.</p>
+        <div class="row"><span class="badge b-gov">draft</span> → approve / edit / reject</div>
+        <div class="row"><span class="badge b-gov">step</span> deploy · delete · DNS · money</div>
+      </div>
+      <div class="card">
+        <h3>The human sees it <span class="badge b-view">world view</span></h3>
+        <p>An administrator sees everything; a partner's person sees only their own organisation and the host.</p>
+      </div>
+      <div class="arrow">↓ <span class="flowlabel">host_reply / notice / doc</span></div>
+      <div class="arrow">↑ <span class="flowlabel">host_next claims work</span></div>
+    </div>
+
+  </div>
+
+  <div class="note">
+    The <b>project id</b> routes every call and isolates every queue, agent, and document — a token of one project is refused on another (§3, §20.5).
+    Every call carries an identity, every identity has a scope, every scope is audited. That is the whole of the design.
+  </div>
+
+</div>
+</body>
+</html>
