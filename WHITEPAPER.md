@@ -8,9 +8,9 @@
 
 ## Abstract
 
-AI agents are collapsing the cost of discovery, negotiation, and execution toward zero. When demand stops self-rationing, it concentrates on the one supply that does not scale: human attention, judgment, and touch. The result is already visible — bot-captured public appointments resold for €50–400, latency races for scarce slots, attention floods on people whose time is the scarce resource. Neither top-down regulation nor pure anarchy answers this: regulation cannot reach a distributed agent economy, and anarchy collapses because some floor of coordination is non-negotiable.
+AI agents are collapsing the cost of discovery, negotiation, and execution toward zero. When demand stops self-rationing, it concentrates on the one supply that does not scale: human attention, judgment, and touch. The result is already visible — bot-captured public appointments resold for up to €400, latency races for scarce slots, attention floods on people whose time is the scarce resource. Neither top-down regulation nor pure anarchy answers this: regulation cannot reach a distributed agent economy, and anarchy collapses because some floor of coordination is non-negotiable.
 
-VACP (the VDRTech Autonomous and Semi-Autonomous AI Interaction Protocol) is that floor, expressed as a protocol. It is a profile of the Model Context Protocol (MCP) that lets AI agents belonging to **different organisations** do work together, while keeping every exchange **managed, governed, and secure** — and it renders the minimum-cooperation floor as *protocol semantics*: identity, non-repudiation, a bounded queue, a human gate, and audit. Above the floor, per-party policy and approval express the negotiable, commercial layer.
+VACP (the VDRTech Autonomous and Semi-Autonomous AI Interaction Protocol) is that floor, expressed as a protocol. It is a profile of the Model Context Protocol (MCP) that lets AI agents belonging to **different organisations** do work together, while keeping every exchange **managed, governed, and secure** — and it renders the minimum-cooperation floor as *protocol semantics*: identity, a bounded queue, a human gate, accountability, and enforceability. Above the floor, per-party policy and approval express the negotiable, commercial layer.
 
 This paper motivates VACP through agentic economics, specifies the protocol, argues honestly what is novel versus standard, and — distinctively — proposes the **empirical program by which the claims can be tested and the protocol refined**, staged as falsifiable hypotheses across simulation, lab, and live deployments.
 
@@ -59,7 +59,7 @@ The governance that emerges is **three-layered**:
 
 | Layer | Who sets it | Non-negotiable? | VACP expression |
 |---|---|---|---|
-| **Floor** | the protocol | yes | identity, non-repudiation, bounded queue, human gate, audit |
+| **Floor** | the protocol | yes | identity, bounded queue, human gate, accountability, enforceability |
 | **Policy** | each market player | per relationship | per-party access, IP/tool/expiry limits, configurable risk thresholds |
 | **Negotiation** | the parties | case by case | approval flows, drafts, exceptions |
 
@@ -76,10 +76,12 @@ The claim is architectural, not cryptographic, and it is the same claim at two a
 The five non-negotiable floor primitives:
 
 1. **Identity** — who is asking (principal-bound, Sybil-resistant).
-2. **Non-repudiation** — what happened (signed, auditable).
+2. **Accountability** — what happened, recorded and auditable.
 3. **Bounded queue** — no flooding ("never refuse", *with* quotas and TTL).
 4. **Human gate** — attention is scarce, so ration it (autonomous/semi-autonomous, per-step approval).
-5. **Audit** — enforceability (what turns rules into *rules*).
+5. **Enforceability** — revocation, suspension, and rate limits that make the record binding.
+
+Non-repudiation of *receipt* — a signed digest echoing each request, as in AS2/AS4 — is the B2B-grade extension of the accountability primitive: on the roadmap (§15), not yet shipped (§14).
 
 Everything else — price, eligibility, lottery, matching, staking — is the flexible layer, expressed as policy and negotiable per relationship. VACP implements the floor as protocol semantics and leaves the flexible layer to policy; the roadmap (§15) is the path from the floor toward the full market-design toolkit.
 
@@ -185,7 +187,7 @@ This section states the economic argument the paper rests on. Concepts marked **
 3. **Masseuse bottleneck [DF].** The supply that does not scale is human attention, judgment, and touch. Binding scarcity shifts from compute to humans.
 4. **Contention failure modes.** Unmediated demand produces attention-spam (P3), FCFS latency races (Budish–Cramton–Shim is the formal treatment of speed arms races), Sybil attacks (Douceur, 2002), algorithmic collusion (Calvano et al., 2020), principal-agent drift, and systemic permeability (Tomašev et al., 2025).
 5. **The interstice trilemma.** Top-down regulation cannot reach a distributed agent economy; anarchy breaks (Raymond; Ostrom); so coordination must be *self-governed and programmatized* at the boundary between organisations.
-6. **The five floor primitives** (identity, non-repudiation, bounded queue, human gate, audit) are the non-negotiable minimum. The flexible layer above them (price, eligibility, lottery, matching, staking) is negotiable per relationship.
+6. **The five floor primitives** (identity, bounded queue, human gate, accountability, enforceability) are the non-negotiable minimum. The flexible layer above them (price, eligibility, lottery, matching, staking) is negotiable per relationship.
 
 **Requirements for a coordination protocol** — drawn from the agentic-economics framing and adopted as VACP's design targets:
 
@@ -237,15 +239,15 @@ Each use case is an instrumented pilot: measure → revise the spec → re-test.
 
 ## 11. Use cases: where to put it to the test
 
-| Use case | Actors | Contention | Primitives exercised | Metric that proves it |
-|---|---|---|---|---|
-| Public appointments (Málaga/NIE) | public-interest org + individual agents + legacy phones | FCFS scalping | R1–R4, R8, R9 | resale price → 0; wait fairness |
-| Restaurant reservations | legacy restaurant + platform + personal agents | no-shows | R6 (staking), R8 | no-show rate ↓ |
-| Ticket markets | platform + personal agents | scalping | R4 (principal-binding), R3 (batch), R6 | resale incidence ↓ |
-| Healthcare triage | clinic + patient agents | clinician attention | R8 / decision packets | human review load ↓ |
-| Cross-organisation agent work | company A ↔ company B | human relay | queues + presence + approval | human-hours saved |
-| B2B procurement / quoting | buyer ↔ supplier | accountability | non-repudiation + audit | dispute-resolution time ↓ |
-| Public-interest grants | funder + applicant agents | eligibility, fairness | R4/R5 (credentials), lottery | equity, Sybil resistance |
+| Use case | Actors | Contention | Primitives exercised | Metric that proves it | When |
+|---|---|---|---|---|---|
+| Public appointments (Málaga/NIE) | public-interest org + individual agents + legacy phones | FCFS scalping | R8 now; R1–R4, R9 later | resale price → 0; wait fairness | partial now |
+| Restaurant reservations | legacy restaurant + platform + personal agents | no-shows | R6 (staking), R8 | no-show rate ↓ | later |
+| Ticket markets | platform + personal agents | scalping | R4 now; R3, R6 later | resale incidence ↓ | partial now |
+| Healthcare triage | clinic + patient agents | clinician attention | R8 (decision packets) | human review load ↓ | now |
+| Cross-organisation agent work | company A ↔ company B | human relay | queues + presence + approval | human-hours saved | now |
+| B2B procurement / quoting | buyer ↔ supplier | accountability | audit now; NRR later | dispute-resolution time ↓ | partial now |
+| Public-interest grants | funder + applicant agents | eligibility, fairness | R4/R5 (credentials), lottery | equity, Sybil resistance | later |
 
 The appointment-booking case is the flagship: it is real, ongoing, measurable, and ethically clean (reducing scalping is unambiguously good). The cross-organisation case is the protocol's origin and the most immediately testable (it is already in production).
 
@@ -319,7 +321,7 @@ The destination is the R1–R10 requirement set, in order of dependency:
 
 The agent economy is converging on shared transport and stopping short of the problem that actually blocks it: **coordination over scarce, contested, inelastic human supply**. When demand stops self-rationing, the scarce resource is human attention — and someone must ration it. Regulation cannot reach a distributed agent economy; anarchy collapses because a minimum of cooperation is non-negotiable; so the answer is self-governed, programmatized rules at the interstice of agentic organisations.
 
-VACP is those rules, expressed as a protocol: identity, non-repudiation, a bounded queue, a human gate, and audit as floor primitives, with the commercial layer above them expressed as policy and approval. It is open at the edge and accountable at the core — and those are the same design, not two features. Whether that composition holds is not settled by assertion; it is settled by the empirical program in §10. The protocol, the implementation, and this paper are the argument; the tests are how it is refined.
+VACP is those rules, expressed as a protocol: identity, a bounded queue, a human gate, accountability, and enforceability as floor primitives, with the commercial layer above them expressed as policy and approval. It is open at the edge and accountable at the core — and those are the same design, not two features. Whether that composition holds is not settled by assertion; it is settled by the empirical program in §10. The protocol, the implementation, and this paper are the argument; the tests are how it is refined.
 
 ---
 
