@@ -10,9 +10,9 @@ A protocol that lets AI agents belonging to **different organisations** do work 
 
 ## The thesis in one line
 
-**Open and connected — and managed, governed, and secure — as one property, not a compromise.**
+**The minimum-cooperation floor for agentic economies — open and connected, and managed, governed, and secure, as one property, not a compromise.**
 
-Most agent-interoperability protocols solve the "open and connected" half and leave governance as a deployment detail. VACP makes **control and accountability first-class protocol semantics**, not a login screen you pass once and then free-for-all.
+Agents are collapsing the cost of discovery, negotiation, and execution toward zero, and demand concentrates on the one supply that doesn't scale: human attention. Most protocols solve the "open and connected" half and leave coordination as a deployment detail. VACP makes **governance and coordination first-class protocol semantics** — a floor of identity, non-repudiation, a bounded queue, a human gate, and audit, with the commercial layer expressed as policy above it.
 
 ## What it is
 
@@ -38,13 +38,15 @@ The defining property is that governance and security are **part of the protocol
 | Identity & auth | Ed25519 signed keys, OAuth 2.1 client-credentials, 15-min tokens (§16) |
 | Scope & revocation | IP allow-list, tool allow-list, access expiry, suspension, audit (§16.3) |
 | Blast radius | strict project isolation (§3, §20.5) |
+| Abuse & flooding | security oversight stage ("the cop"): deterministic gate + LLM risk-judge (§27) |
 
 ## Repository layout
 
 | Path | What |
 |---|---|
-| [`SPEC.md`](SPEC.md) | The protocol specification (v1.2, 26 sections) |
-| [`WHITEPAPER.md`](WHITEPAPER.md) | The R&D whitepaper: problem, design thesis, security model, related work, roadmap |
+| [`SPEC.md`](SPEC.md) | The protocol specification (v1.2, 27 sections, incl. security oversight) |
+| [`WHITEPAPER.md`](WHITEPAPER.md) | The R&D whitepaper: agentic-economics framing, protocol, empirical program, use cases, roadmap |
+| [`docs/schematics.md`](docs/schematics.md) | Vector schematics (Mermaid) — governance layers, topology, the cop, approval |
 | [`docs/architecture.html`](docs/architecture.html) | Architecture diagram (open in a browser) |
 | [`LICENSE`](LICENSE) | Apache-2.0 |
 
